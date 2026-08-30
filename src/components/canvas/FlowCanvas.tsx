@@ -88,15 +88,7 @@ function InnerFlowCanvas() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // prompt editing via custom event from PromptNode
-  useEffect(() => {
-    const handler = (e: Event) => {
-      const detail = (e as CustomEvent).detail as { id: string; prompt: string };
-      setNodes((nds) => nds.map((n) => (n.id === detail.id ? { ...n, data: { ...n.data, prompt: detail.prompt } } : n)) as WorkflowNode[]);
-    };
-    window.addEventListener("prompt-node:change", handler as EventListener);
-    return () => window.removeEventListener("prompt-node:change", handler as EventListener);
-  }, [setNodes]);
+  // PromptNode now updates its own data via useReactFlow().setNodes (see PromptNode.tsx) — no window event needed (fixes Feature Envy)
 
   // auto-save draft debounced
   useDebouncedEffect(

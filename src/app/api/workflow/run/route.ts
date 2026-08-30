@@ -61,17 +61,24 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: false, error: `node ${empty.id} has empty prompt` }, { status: 400 });
     }
 
-    // If Inngest dev server not running or no OPENAI_API_KEY, use mock so UI still works
-    const useMock = !process.env.OPENAI_API_KEY || process.env.USE_MOCK_LLM === "1";
+    const useMockExplicit = process.env.USE_MOCK_LLM === "1";
+    const hasKey = !!process.env.OPENAI_API_KEY;
 
-    if (useMock) {
-      const result = mockRun(graph, input);
-      return NextResponse.json({ ok: true, visited: result.visited, answers: result.answers, logs: result.logs });
+    if (!hasKey && !useMockExplicit) {
+      return NextResponse.json(
+        { ok: false, error: "OPENAI_API_KEY not configured — set it in .env.local or set USE_MOCK_LLM=1 to run with deterministic mock" },
+        { status: 503 }
+      );
     }
 
-    // Real path: send to Inngest
-    const { ids } = await inngest.send({ name: "workflow/run.requested", data: { graph, entryNodeId, input } });
-    const runId = ids[0];
+    if (useMockExplicit) {
+      const result = mockRun(graph, input);
+      return NextResponse.json({ ok: true, visited: result.visited, answers: result.answers, logs: result.logs, mocked: true });
+    }
+
+    // Real path: send to Inngest (requires OPENAI_API_KEY and dev server or Inngest Cloud)
+    const { ids: runIds } = await inngest.send({ name: "workflow/run.requested", data: { graph, entryNodeId, input } });
+    const runId = runIds[0];
     // Store placeholder for polling (inngest dev server will complete async; we fake immediate for UI)
     runStore.set(runId, { status: "running" });
     // For DX without polling, we also return a mock completed quickly (Inngest will overwrite if dev server present)

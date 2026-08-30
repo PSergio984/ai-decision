@@ -1,6 +1,6 @@
 "use client";
 
-import { Handle, Position, type NodeProps } from "@xyflow/react";
+import { Handle, Position, type NodeProps, useReactFlow } from "@xyflow/react";
 import type { PromptNode } from "@/lib/graph/types";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
@@ -19,15 +19,16 @@ export function PromptNode({ id, data, selected }: PromptNodeProps) {
     | "error"
     | undefined;
 
+  const { setNodes } = useReactFlow();
   const onChange = useCallback(
     (e: React.ChangeEvent<HTMLTextAreaElement>) => {
-      // Dispatch a custom event so FlowCanvas can updateNodeData without prop drilling.
-      // PromptNode lives inside ReactFlow's store; we use window dispatch for simplicity v1.
-      window.dispatchEvent(
-        new CustomEvent("prompt-node:change", { detail: { id, prompt: e.target.value } })
+      const prompt = e.target.value;
+      // Update the node's own data directly inside the React Flow store — no window event (fixes Feature Envy)
+      setNodes((nds) =>
+        nds.map((n) => (n.id === id ? { ...n, data: { ...(n.data as Record<string, unknown>), prompt } } : n))
       );
     },
-    [id]
+    [id, setNodes]
   );
 
   // Ring color by execution state (polish: visual execution state)
